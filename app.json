@@ -1,25 +1,33 @@
 {
   "expo": {
-    "name": "leadsheet-app",
-    "slug": "leadsheet-app",
+    "name": "Leadsheet",
+    "slug": "leadsheet",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1b1a18",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "space.jacksondean.leadsheet"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "owner": "jacksondean17",
+    "scheme": "leadsheet",
+    "extra": {
+      "eas": {
+        "projectId": "dfeee754-4701-4930-ab27-2ba5b83d5762"
+      }
     }
   }
 }
