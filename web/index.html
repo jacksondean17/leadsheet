@@ -442,7 +442,7 @@ function renderMain(){
  <span class="lbl">Key</span><div class="grp"><button id="trD" aria-label="Transpose down">−</button><button class="val" title="Reset to original key" id="trV">${esc(trKey(i.key,tr)||(tr>0?'+':'')+tr)}</button><button id="trU" aria-label="Transpose up">+</button></div>
  <span class="lbl">Capo</span><div class="grp"><select id="capo" aria-label="Capo">${[...Array(10)].map((_,n)=>`<option value="${n}"${n===capo?' selected':''}>${n?'Capo '+n:'No capo'}</option>`).join('')}</select></div>
  <span class="lbl">Text</span><div class="grp"><button id="fD" aria-label="Smaller text">A−</button><button id="fU" aria-label="Larger text">A+</button></div>
- <div class="grp"><button id="sc" aria-label="${S.scroll?'Pause':'Start'} autoscroll" style="font-weight:700">${S.scroll?'❚❚':'▶'} Scroll</button><select id="spd" aria-label="Scroll speed">${[1,2,3,4,5,6,7,8,9].map(n=>`<option${n===S.speed?' selected':''}>${n}</option>`).join('')}</select></div>
+ <div class="grp"><button id="sc" aria-label="${S.scroll?'Pause':'Start'} autoscroll" style="font-weight:700">${S.scroll?'❚❚':'▶'} Scroll</button><button id="spD" aria-label="Scroll slower">−</button><span class="val" id="spV" aria-live="polite" title="Scroll speed">${S.speed}</span><button id="spU" aria-label="Scroll faster">+</button></div>
  <div class="grp"><select id="inst" aria-label="Chord diagrams">${[["guitar","Guitar chords"],["piano","Piano chords"],["off","No diagrams"]].map(([v,l])=>`<option value="${v}"${S.inst===v?" selected":""}>${l}</option>`).join("")}</select></div><button class="tb" id="colB" aria-pressed="${S.cols}">Columns</button>
  <button class="tb" id="addSet">Add to set</button><button class="tb" id="edit">Edit</button><button class="tb" id="fs">Full screen</button>`;
  if(S.set){const st=byId(S.set);$('setnav').hidden=false;$('setnav').innerHTML=`<button class="tb" id="pv" ${S.pos?'':'disabled'} aria-label="Previous song">‹</button><b>${esc(st.name)} · ${S.pos+1} of ${st.items.length}${st.items[S.pos+1]?' · next: '+esc(info(byId(st.items[S.pos+1].id)||{src:''}).title):''}</b><button class="tb" id="nx" ${S.pos<st.items.length-1?'':'disabled'} aria-label="Next song">›</button><button class="tb" id="exitSet">Close set</button>`}
@@ -521,6 +521,7 @@ document.addEventListener('click',e=>{
   case'trD':return setTr(-1);case'trU':return setTr(1);case'trV':return setTr(0,true);
   case'fD':case'fU':S.font=Math.max(12,Math.min(44,S.font+(id==='fU'?2:-2)));ls.set('font',S.font);return renderMain();
   case'sc':return S.scroll?stopScroll(true):startScroll();
+  case'spD':case'spU':S.speed=Math.max(1,Math.min(15,S.speed+(id==='spU'?1:-1)));ls.set('speed',S.speed);$('spV').textContent=S.speed;return;
   case'colB':S.cols=!S.cols;ls.set('cols',S.cols);return renderMain();
   case'addSet':return showPick('song');
   case'edit':return edit(byId(S.cur));
