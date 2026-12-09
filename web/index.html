@@ -14,8 +14,10 @@
    COLOUR sheet white / night #121212, spine #1b1a18, chords vermilion #d93a14, chorus tint
    TYPE Familjen Grotesk titles + Atkinson Hyperlegible (built for reading at a distance)
    LAYOUT laptop: 300px spine + sheet with one toolbar; phone: library OR sheet, toolbar wraps */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#16171a,#ecebe7);--mute:light-dark(#62646b,#a2a29c);--line:light-dark(#e3e3df,#2c2c2a);--chord:light-dark(#c9330f,#ff7d57);--tint:light-dark(#fbf1ec,#231a16);--panel:light-dark(#f4f4f1,#1c1c1b);--spine:#1b1a18;--spink:#efeee9;--spmute:#9e9c94;--hi:#2c2a27}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#ffffff;--ink:#16171a;--mute:#62646b;--line:#e3e3df;--chord:#c9330f;--tint:#fbf1ec;--panel:#f4f4f1;--spine:#1b1a18;--spink:#efeee9;--spmute:#9e9c94;--hi:#2c2a27}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121212;--ink:#ecebe7;--mute:#a2a29c;--line:#2c2c2a;--chord:#ff7d57;--tint:#231a16;--panel:#1c1c1b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121212;--ink:#ecebe7;--mute:#a2a29c;--line:#2c2c2a;--chord:#ff7d57;--tint:#231a16;--panel:#1c1c1b}}
+
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -133,7 +135,7 @@ button{cursor:pointer}
 <body>
 <div class="app" id="app">
 <aside class="side">
- <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="3" width="22" height="20" rx="3" fill="#d93a14"/><path d="M7 8h12M7 13h12M7 18h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>Leadsheet<small id="sync">This device</small></div>
+ <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="3" width="22" height="20" rx="3" fill="#d93a14"/><path d="M7 8h12M7 13h12M7 18h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>Leadsheet<small id="sync">This device</small><button class="ib" id="thm" style="width:auto;padding:0 8px;font-size:13px;margin-left:4px"></button></div>
  <div class="tabs" role="group" aria-label="Library"><button id="tSongs" aria-pressed="true">Songs</button><button id="tSets" aria-pressed="false">Set lists</button><button id="tImp" aria-pressed="false" hidden>Import</button></div>
  <input class="search" id="q" type="search" placeholder="Search title, artist, lyrics" aria-label="Search songs">
  <div class="list" id="list"></div>
@@ -163,6 +165,8 @@ button{cursor:pointer}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem('lead.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lead.'+k,JSON.stringify(v))}catch(e){}}};
+const setTheme=t=>{document.documentElement.dataset.theme=t;ls.set('theme',t);const b=$('thm');if(b){b.textContent=t==='dark'?'Light mode':'Dark mode';b.setAttribute('aria-label','Switch to '+(t==='dark'?'light':'dark')+' mode')}};
+setTheme(ls.get('theme','dark'));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- music ---------- */
@@ -512,6 +516,7 @@ document.addEventListener('click',e=>{
  if(d.pk){const st=byId(S.editSet);st.items.push({id:d.pk,tr:byId(d.pk).tr||0});save(st);$('pick').hidden=true;renderSide();return toast('Added to '+st.name+'.')}
  if(d.ps){const c=ctx();let st=d.ps==='new'?{id:uid(),kind:'set',name:'New set list',items:[]}:byId(d.ps);st.items.push({id:c.s.id,tr:c.tr});save(st);$('pick').hidden=true;if(d.ps==='new'){S.tab='sets';S.editSet=st.id}renderSide();return toast('Added to '+st.name+'.')}
  switch(id){
+  case'thm':return setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
   case'newSong':return edit(null);
   case'newSet':{const st={id:uid(),kind:'set',name:'New set list',items:[]};save(st);S.editSet=st.id;renderSide();const n=$('setName');n.focus();n.select();return}
   case'setBack':S.editSet=null;return renderSide();

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, View, useColorScheme } from 'react-native';
+import { BackHandler, Linking, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -36,7 +36,6 @@ export default function App() {
   const web = useRef<WebView>(null);
   const items = useRef<unknown[] | null>(null);
   const [ready, setReady] = useState(false);
-  const dark = useColorScheme() === 'dark';
 
   useEffect(() => {
     loadItems().then((x) => { items.current = x; setReady(true); });
@@ -99,7 +98,7 @@ export default function App() {
           domStorageEnabled
           javaScriptEnabled
           setSupportMultipleWindows={false}
-          style={{ flex: 1, backgroundColor: dark ? '#121212' : '#ffffff' }}
+          style={{ flex: 1, backgroundColor: '#121212' }}
           onShouldStartLoadWithRequest={(r: { url: string }) => {
             if (r.url.startsWith(ORIGIN) || r.url === 'about:blank' || r.url.startsWith('data:')) return true;
             Linking.openURL(r.url);
