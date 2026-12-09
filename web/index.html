@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leadsheet Songbook</title>
-<meta name="claude:search" content="A chord songbook app for musicians: keep a library of songs in ChordPro, read them as chords-over-lyrics sheets, transpose, set a capo, autoscroll and play through set lists. Paste chords-over-lyrics text and it converts automatically; the mobile app version can also import from a chord site search. Dark sidebar library beside a clean white chord sheet with vermilion chords and guitar or piano chord diagrams; similar to songbook and chord chart apps.">
+<meta name="claude:search" content="A chord songbook app for musicians: keep a library of songs in ChordPro (swipe a song to archive or delete it), read them as chords-over-lyrics sheets, transpose, set a capo, autoscroll and play through set lists. Paste chords-over-lyrics text and it converts automatically; the mobile app version can also import from a chord site search. Dark sidebar library beside a clean white chord sheet with vermilion chords and guitar or piano chord diagrams; similar to songbook and chord chart apps.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Familjen+Grotesk:wght@600;700&display=swap">
 <style>
@@ -35,6 +35,19 @@ button{cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--hi);color:var(--spink)}
 .search{margin:4px 12px 8px;padding:10px 12px;border-radius:8px;border:1px solid #3a3834;background:#24231f;color:var(--spink);font-size:16px}
 .list{flex:1;overflow-y:auto;padding:0 8px 8px}
+.sw{position:relative;overflow:hidden;border-radius:8px;margin-bottom:2px}
+.sw .item{position:relative;z-index:1;background:var(--spine);touch-action:pan-y;transition:transform .2s ease}
+.sw.drag .item{transition:none}
+.acts{position:absolute;top:0;bottom:0;right:0;display:flex}
+.sw:not(.open):not(.drag) .acts{visibility:hidden;transition:visibility 0s .2s}
+.acts button{width:78px;border:0;color:#fff;font-weight:700;font-size:14px}
+.acts .a-set{background:#4a4740}
+.acts .a-arch{background:#8a6418}
+.acts .a-del{background:#c0301a}
+.archlink{display:block;width:100%;margin-top:8px;padding:12px 10px;min-height:44px;text-align:left;border:0;border-top:1px solid #2e2c28;background:none;color:var(--spmute);font-weight:700}
+.archhead{display:flex;align-items:center;gap:8px;padding:4px 4px 8px;font-weight:700}
+.archhead button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid #3a3834;background:#24231f;color:var(--spink);font-weight:700}
+@media(prefers-reduced-motion:reduce){.sw .item{transition:none}}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;text-align:left;padding:10px 10px;border:0;border-radius:8px;background:none;color:inherit;min-height:44px}
 .item:hover{background:#262521}
 .item[aria-current=true]{background:var(--hi);box-shadow:inset 3px 0 0 var(--chord)}
@@ -110,7 +123,7 @@ button{cursor:pointer}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--spine);color:var(--spink);padding:10px 10px 10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:9;box-shadow:0 6px 24px #0004;max-width:calc(100% - 32px)}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:#ff9a7a;font-weight:700;min-height:36px}
-.pick{position:absolute;top:60px;right:16px;width:min(320px,calc(100% - 32px));background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 40px #0003;z-index:6;max-height:60vh;display:flex;flex-direction:column}
+.pick{position:fixed;top:72px;right:16px;width:min(320px,calc(100% - 32px));background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 40px #0003;z-index:6;max-height:60vh;display:flex;flex-direction:column}
 .pick[hidden]{display:none}
 .pick input{margin:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .pick div{overflow-y:auto;padding:0 6px 6px}
@@ -145,7 +158,6 @@ button{cursor:pointer}
  <div class="bar" id="bar"></div>
  <div class="setnav" id="setnav" hidden></div>
  <div class="sheetwrap" id="wrap"><div id="view"></div></div>
- <div class="pick" id="pick" hidden><input id="pq" placeholder="Add a song to this set…" aria-label="Find song"><div id="pl"></div></div>
  <section class="ed" id="ed" hidden>
   <div class="bar"><div class="ttl"><h1 id="edT">Edit song</h1></div><button class="tb" id="edConv">Convert chords-over-lyrics</button><button class="tb" id="edDel">Delete</button><button class="tb" id="edCancel">Cancel</button><button class="tb" aria-pressed="true" id="edSave">Save</button></div>
   <div class="edbody">
@@ -159,6 +171,7 @@ button{cursor:pointer}
  </section>
 </main>
 </div>
+<div class="pick" id="pick" hidden><input id="pq" placeholder="Add a song to this set…" aria-label="Find song"><div id="pl"></div></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tact">Undo</button></div>
 <script>
 {
@@ -417,8 +430,11 @@ function renderSide(){
  const note=S.sample?'<div class="note">Example songs (traditional and public domain). Change anything and they become yours to keep.</div>':'';
  if(S.tab==='songs'){
   const q=S.q.toLowerCase();
-  const rows=songs().map(s=>({s,i:info(s)})).filter(({s,i})=>!q||(i.title+' '+i.artist+' '+s.src.replace(/\[[^\]]*\]/g,'')).toLowerCase().includes(q)).sort((a,b)=>a.i.title.localeCompare(b.i.title));
-  $('list').innerHTML=note+(rows.map(({s,i})=>`<button class="item" data-song="${esc(s.id)}" aria-current="${S.cur===s.id&&!S.set}"><b>${esc(i.title)}</b><span class="k">${esc(trKey(i.key,s.tr||0)||'–')}</span><span>${esc(i.artist||' ')}</span></button>`).join('')||`<div class="note">${q?'No songs match “'+esc(S.q)+'”.':'No songs yet.'}</div>`);
+  const archN=songs().filter(s=>s.archived).length;if(!archN)S.arch=false;
+  const rows=songs().filter(s=>!!s.archived===!!S.arch).map(s=>({s,i:info(s)})).filter(({s,i})=>!q||(i.title+' '+i.artist+' '+s.src.replace(/\[[^\]]*\]/g,'')).toLowerCase().includes(q)).sort((a,b)=>a.i.title.localeCompare(b.i.title));
+  const acts=s=>s.archived?`<button class="a-set" data-act="unarchive">Restore</button><button class="a-del" data-act="delete">Delete</button>`:`<button class="a-set" data-act="set">Add to set</button><button class="a-arch" data-act="archive">Archive</button><button class="a-del" data-act="delete">Delete</button>`;
+  const hint=!S.arch&&rows.length&&!ls.get('swhint',false)?'<div class="note">Tip: swipe a song to the left for options.</div>':'';
+  $('list').innerHTML=(S.arch?'<div class="archhead"><button id="archBack">‹ Songs</button>Archived</div>':note+hint)+(rows.map(({s,i})=>`<div class="sw" data-sw="${esc(s.id)}"><div class="acts">${acts(s)}</div><button class="item" data-song="${esc(s.id)}" aria-current="${S.cur===s.id&&!S.set}"><b>${esc(i.title)}</b><span class="k">${esc(trKey(i.key,s.tr||0)||'–')}</span><span>${esc(i.artist||' ')}</span></button></div>`).join('')||`<div class="note">${q?'No songs match “'+esc(S.q)+'”.':S.arch?'Nothing archived.':'No songs yet.'}</div>`)+(!S.arch&&archN?`<button class="archlink" id="archShow">Archived (${archN})</button>`:'');
   $('sfoot').innerHTML='<button class="pri" id="newSong">New song</button>';
  }else if(S.tab==='import'){
   if(!$('ugForm')){$('list').innerHTML='<form class="ugf" id="ugForm"><input id="ugQ" type="search" placeholder="Song title or artist" aria-label="Search Ultimate Guitar" enterkeyhint="search"><button>Search</button></form><div id="ugRes"><div class="note">Search Ultimate Guitar. Tap a result to add it to your songs, already converted.</div></div>'}
@@ -477,8 +493,8 @@ function closeEd(){$('ed').hidden=true;editing=null}
 
 /* ---------- picker (add song to set) ---------- */
 function pick(){const q=$('pq').value.toLowerCase();$('pl').innerHTML=songs().map(s=>({s,i:info(s)})).filter(x=>!q||x.i.title.toLowerCase().includes(q)).sort((a,b)=>a.i.title.localeCompare(b.i.title)).map(x=>`<button data-pk="${esc(x.s.id)}">${esc(x.i.title)}</button>`).join('')||'<p class="note">No matching songs.</p>'}
-let pickFor=null;
-function showPick(mode){pickFor=mode;$('pick').hidden=false;
+let pickFor=null,pickSong=null;
+function showPick(mode,songId){pickFor=mode;pickSong=songId||null;$('pick').hidden=false;
  if(mode==='song'){$('pq').hidden=true;$('pl').innerHTML=sets().map(st=>`<button data-ps="${esc(st.id)}">Add to ${esc(st.name)}</button>`).join('')+'<button data-ps="new"><b>New set list with this song</b></button>'}
  else{$('pq').hidden=false;$('pq').value='';pick();$('pq').focus()}}
 
@@ -503,9 +519,32 @@ window.__back=()=>{if(!$('ed').hidden){closeEd();return true}if(!$('pick').hidde
  if(S.cur&&window.innerWidth<=820){S.cur=null;S.set=null;stopScroll();render();return true}
  if(S.editSet){S.editSet=null;renderSide();return true}if(S.tab!=='songs'){S.tab='songs';renderSide();return true}return false};
 $('q').oninput=e=>{S.q=e.target.value;renderSide()};
+function delSong(s){const used=sets().filter(st=>st.items.some(x=>x.id===s.id));remove(s);if(S.cur===s.id){S.cur=null;S.set=null}render();
+ toast('Deleted '+info(s).title+(used.length?' (still listed in '+used.length+' set'+(used.length>1?'s':'')+')':'')+'.','Undo',()=>{save(s);render()})}
+/* ---------- swipe a song row for actions ---------- */
+let sw=null,openSw=null,swT=0;
+const actsW=row=>row.querySelector('.acts').offsetWidth;
+function setSw(row,open){const it=row.querySelector('.item');it.style.transform=open?`translateX(${-actsW(row)}px)`:'';row.classList.toggle('open',open);
+ if(open){if(openSw&&openSw!==row)setSw(openSw,false);openSw=row;if(!ls.get('swhint',false)){ls.set('swhint',true)}}else if(openSw===row)openSw=null}
+$('list').addEventListener('pointerdown',e=>{const it=e.target.closest('.sw .item');if(!it||e.button>0)return;const row=it.parentElement;
+ sw={row,it,x:e.clientX,y:e.clientY,base:row.classList.contains('open')?-actsW(row):0,dx:0,on:false,pid:e.pointerId}});
+$('list').addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.pid)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+ if(!sw.on){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.3){sw.on=true;sw.row.classList.add('drag');if(openSw&&openSw!==sw.row)setSw(openSw,false);try{sw.it.setPointerCapture(e.pointerId)}catch(_){}}else{if(Math.abs(dy)>10)sw=null;return}}
+ sw.dx=Math.max(-actsW(sw.row)-24,Math.min(0,sw.base+dx));sw.it.style.transform=`translateX(${sw.dx}px)`});
+const endSw=()=>{if(!sw)return;const s=sw;sw=null;if(!s.on)return;s.row.classList.remove('drag');swT=Date.now();setSw(s.row,s.dx<-actsW(s.row)/2)};
+$('list').addEventListener('pointerup',endSw);$('list').addEventListener('pointercancel',endSw);
+$('list').addEventListener('contextmenu',e=>{const it=e.target.closest('.sw .item');if(!it)return;e.preventDefault();setSw(it.parentElement,!it.parentElement.classList.contains('open'))});
+$('list').addEventListener('focusin',e=>{const b=e.target.closest('.acts button');if(b)setSw(b.closest('.sw'),true)});
 document.addEventListener('click',e=>{
- const t=e.target.closest('button,[data-song]');if(!$('pick').hidden&&!e.target.closest('#pick,#addSet,#setAdd'))$('pick').hidden=true;if(!t)return;
+ if(Date.now()-swT<400&&e.target.closest('.sw .item'))return;
+ if(openSw&&!e.target.closest('.acts')){const inOpen=e.target.closest('.sw')===openSw;setSw(openSw,false);if(inOpen)return}
+ const t=e.target.closest('button,[data-song]');if(!$('pick').hidden&&!e.target.closest('#pick,#addSet,#setAdd,[data-act]'))$('pick').hidden=true;if(!t)return;
  const d=t.dataset,id=t.id;
+ if(d.act){const s=byId(t.closest('.sw').dataset.sw);if(!s)return;if(openSw)setSw(openSw,false);
+  if(d.act==='delete')return delSong(s);
+  if(d.act==='set')return showPick('song',s.id);
+  if(d.act==='archive'){s.archived=true;save(s);renderSide();return toast('Archived '+info(s).title+'.','Undo',()=>{s.archived=false;save(s);renderSide()})}
+  if(d.act==='unarchive'){s.archived=false;save(s);renderSide();return toast('Restored '+info(s).title+'.')}}
  if(d.ug)return ugImport(S.ug[+d.ug],t);
  if(d.song)return open(d.song);
  if(d.play)return playSet(d.play);
@@ -514,7 +553,7 @@ document.addEventListener('click',e=>{
   if(d.rm){const [it]=st.items.splice(n,1);save(st);renderSide();toast('Removed from set.','Undo',()=>{st.items.splice(n,0,it);save(st);renderSide()});return}
   const m=d.up?n-1:n+1;if(m<0||m>=st.items.length)return;[st.items[n],st.items[m]]=[st.items[m],st.items[n]];save(st);return renderSide()}
  if(d.pk){const st=byId(S.editSet);st.items.push({id:d.pk,tr:byId(d.pk).tr||0});save(st);$('pick').hidden=true;renderSide();return toast('Added to '+st.name+'.')}
- if(d.ps){const c=ctx();let st=d.ps==='new'?{id:uid(),kind:'set',name:'New set list',items:[]}:byId(d.ps);st.items.push({id:c.s.id,tr:c.tr});save(st);$('pick').hidden=true;if(d.ps==='new'){S.tab='sets';S.editSet=st.id}renderSide();return toast('Added to '+st.name+'.')}
+ if(d.ps){const c=pickSong?{s:byId(pickSong),tr:byId(pickSong).tr||0}:ctx();let st=d.ps==='new'?{id:uid(),kind:'set',name:'New set list',items:[]}:byId(d.ps);st.items.push({id:c.s.id,tr:c.tr});save(st);$('pick').hidden=true;if(d.ps==='new'){S.tab='sets';S.editSet=st.id}renderSide();return toast('Added to '+st.name+'.')}
  switch(id){
   case'thm':return setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
   case'newSong':return edit(null);
@@ -534,8 +573,9 @@ document.addEventListener('click',e=>{
   case'pv':return step(-1);case'nx':return step(1);
   case'exitSet':S.set=null;return renderMain();
   case'edCancel':return closeEd();
-  case'edDel':{const s=editing;if(!s)return;const used=sets().filter(st=>st.items.some(x=>x.id===s.id));remove(s);closeEd();if(S.cur===s.id){S.cur=null;S.set=null}render();
-   return toast('Deleted '+info(s).title+(used.length?' (still listed in '+used.length+' set'+(used.length>1?'s':'')+')':'')+'.','Undo',()=>{save(s);render()})}
+  case'edDel':{const s=editing;if(!s)return;closeEd();return delSong(s)}
+  case'archShow':S.arch=true;return renderSide();
+  case'archBack':S.arch=false;return renderSide();
   case'setDel':{const st=byId(S.editSet);remove(st);S.editSet=null;renderSide();return toast('Deleted set '+st.name+'.','Undo',()=>{save(st);renderSide()})}
   case'edConv':$('src').value=col2cp($('src').value);preview();return toast('Converted chord lines into inline chords.');
   case'edBanYes':$('src').value=col2cp($('src').value);$('edBan').hidden=true;return preview();
