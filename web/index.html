@@ -86,7 +86,22 @@ button{cursor:pointer}
 .sheetwrap{flex:1;overflow-y:auto;scroll-behavior:auto}
 .sheet{padding:20px max(4vw,16px) 50vh;max-width:1240px}
 .diags{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.dg{text-align:center;font-weight:700;color:var(--chord);font-size:14px}
+.dg{text-align:center;font-weight:700;color:var(--chord);font-size:14px;cursor:pointer;border-radius:8px;padding:2px 4px}
+.dg:active,.song .c.tap:active{background:var(--panel)}
+.song .c.tap{cursor:pointer}
+.vback{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.vback[hidden]{display:none}
+.vsheet{background:var(--bg);color:var(--ink);width:min(560px,100%);max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;border:1px solid var(--line);border-bottom:0}
+@media(min-width:700px){.vback{align-items:center}.vsheet{border-radius:16px;border-bottom:1px solid var(--line)}}
+.vhead{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+.vhead h2{margin:0;font-size:24px;color:var(--chord);flex:1}
+.vhead button{min-height:44px;min-width:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;font-size:15px;padding:0 14px}
+.vsub{padding:0 16px 8px;font-size:13px;opacity:.7}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;padding:6px 12px 18px;overflow-y:auto}
+.vgrid button{border:1px solid var(--line);background:none;border-radius:12px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:inherit}
+.vgrid button svg{width:88px;height:auto}
+.vgrid button.on{border-color:var(--chord);box-shadow:inset 0 0 0 1px var(--chord)}
+.vgrid small{opacity:.7}
 .dg svg{display:block;color:var(--ink)}
 .meta{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--mute);font-size:15px;margin-bottom:16px}
 .meta b{color:var(--ink)}
@@ -171,6 +186,7 @@ button{cursor:pointer}
  </section>
 </main>
 </div>
+<div class="vback" id="vs" hidden><div class="vsheet" role="dialog" aria-modal="true" aria-labelledby="vsT"><div class="vhead"><h2 id="vsT"></h2><button id="vsX">Done</button></div><div class="vsub" id="vsS"></div><div class="vgrid" id="vsG"></div></div></div>
 <div class="pick" id="pick" hidden><input id="pq" placeholder="Add a song to this set…" aria-label="Find song"><div id="pl"></div></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tact">Undo</button></div>
 <script>
@@ -224,7 +240,7 @@ function lineHTML(segs,s,fl){
  let o='';
  for(const[c,t]of segs){
   const words=solo?['']:t.split(/(?<=\s)(?=\S)/);
-  words.forEach((w,i)=>{o+=`<span class="seg"><span class="c">${i===0&&c?esc(isChord(c)?trChord(c,s,fl):c):''}</span><span class="l">${esc(w)||(solo?'':' ')}</span></span>`})}
+  words.forEach((w,i)=>{o+=`<span class="seg"><span class="c${i===0&&c&&CH.test(c)?' tap':''}">${i===0&&c?esc(isChord(c)?trChord(c,s,fl):c):''}</span><span class="l">${esc(w)||(solo?'':' ')}</span></span>`})}
  return`<div class="ln${hasC?'':' plain'}${solo?' solo':''}">${o}</div>`
 }
 function songHTML(src,tr,capo,opts={}){
@@ -235,7 +251,7 @@ function songHTML(src,tr,capo,opts={}){
   if(l.cm!=null)return`<div class="cm">${esc(l.cm)}</div>`;if(l.gap)return'<div style="height:.6em"></div>';
   l.segs.forEach(x=>{if(x[0]&&CH.test(x[0]))used.add(trChord(x[0],sh,fl))});return lineHTML(l.segs,sh,fl)}).join('')}</div>`).join('');
  const mt=[sound&&`Key <b>${esc(sound)}</b>`,capo?`Capo <b>${capo}</b> · play <b>${esc(shape)}</b> shapes`:'',meta.tempo&&`<b>${esc(meta.tempo)}</b> bpm`,meta.time&&`Time <b>${esc(meta.time)}</b>`,tr?`Transposed ${tr>0?'+':''}${tr}`:''].filter(Boolean).join('<span>');
- const dg=opts.inst==='piano'?[...used].map(c=>{const n=pianoNotes(c);return n?`<div class="dg">${keyboard(n)}${esc(c)}</div>`:''}).join(''):opts.inst==='guitar'?[...used].map(c=>{const f=shapeOf(c);return f?`<div class="dg">${diagram(f)}${esc(c)}</div>`:''}).join(''):'';
+ const dg=opts.inst==='piano'?[...used].map(c=>{const n=pianoNotes(c);return n?`<div class="dg">${keyboard(n)}${esc(c)}</div>`:''}).join(''):opts.inst==='guitar'?[...used].map(c=>{const f=prefShape(c);return f?`<div class="dg" data-ch="${esc(c)}" role="button" tabindex="0">${diagram(f)}${esc(c)}</div>`:''}).join(''):'';
  return`${dg?`<div class="diags">${dg}</div>`:''}<div class="meta"><span>${mt.split('<span>').join('</span><span>')}</span></div><div class="song${opts.cols?' cols':''}">${body||'<p class="cm">No lyrics yet.</p>'}</div>`
 }
 
@@ -273,14 +289,65 @@ function shapeOf(ch){
  return best&&best.f
 }
 function diagram(f){
- const pl=f.filter(x=>x>0),mx=Math.max(0,...pl),base=mx>4?Math.min(...pl):1,W=58,X=i=>9+i*8,Y=j=>16+j*11;
+ const pl=f.filter(x=>x>0),mx=Math.max(0,...pl),base=mx>4?Math.min(...pl):1,W=72,X=i=>9+i*8,Y=j=>16+j*11;
  let s=`<svg width="${W}" height="76" viewBox="0 0 ${W} 76" aria-hidden="true">`;
  for(let i=0;i<6;i++)s+=`<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(5)}" stroke="currentColor" stroke-width="1" opacity=".55"/>`;
  for(let j=0;j<=5;j++)s+=`<line x1="${X(0)}" y1="${Y(j)}" x2="${X(5)}" y2="${Y(j)}" stroke="currentColor" stroke-width="${j===0&&base===1?3:1}" opacity="${j===0&&base===1?1:.55}"/>`;
  f.forEach((v,i)=>{if(v<0)s+=`<text x="${X(i)}" y="11" font-size="9" text-anchor="middle" fill="currentColor">×</text>`;else if(v===0)s+=`<circle cx="${X(i)}" cy="8" r="2.6" fill="none" stroke="currentColor"/>`;else s+=`<circle cx="${X(i)}" cy="${Y(v-base)+5.5}" r="3.3" fill="var(--chord)"/>`});
- if(base>1)s+=`<text x="${X(5)+4}" y="${Y(0)+8}" font-size="8" fill="currentColor">${base}fr</text>`;
+ if(pl.length){const mn=Math.min(...pl),at=f.map((v,i)=>v===mn?i:-1).filter(i=>i>=0),a=at[0],z=at[at.length-1];
+  if(at.length>=3&&f.slice(a,z+1).every(v=>v<0||v>=mn))s+=`<rect x="${X(a)-3.3}" y="${Y(mn-base)+2.2}" width="${X(z)-X(a)+6.6}" height="6.6" rx="3.3" fill="var(--chord)"/>`}
+ if(base>1)s+=`<text x="${X(5)+5}" y="${Y(0)+8}" font-size="8.5" fill="currentColor">${base}fr</text>`;
  return s+'</svg>'
 }
+
+/* ---------- guitar voicings (tap a chord) ---------- */
+// Guitar voicing search: every playable fingering within a 4-fret window, scored.
+function voicings(pcs,req,root,bass,max=8){
+ const T=[4,9,2,7,11,4],P=new Set(pcs),out=[],seen=new Set();
+ for(let lo=0;lo<=12;lo++){
+  const opts=T.map(t=>{const o=[-1];for(let f=lo===0?0:lo;f<=lo+3;f++)if(P.has((t+f)%12))o.push(f);if(lo>0&&P.has(t%12))o.push(0);return[...new Set(o)]});
+  const cur=[];(function rec(i){
+   if(i<6){for(const f of opts[i]){cur[i]=f;rec(i+1)}return}
+   const f=cur.slice(),snd=f.map((v,i)=>v<0?-1:i).filter(i=>i>=0);if(snd.length<4&&!(snd.length===3&&pcs.length<=3&&false))if(snd.length<4)return;
+   const first=snd[0],last=snd[snd.length-1];
+   if(snd.length!==last-first+1){if(last-first+1-snd.length>1)return;}       // at most one muted string inside
+   if((T[first]+f[first])%12!==bass)return;                                     // lowest note is the bass
+   const have=new Set(snd.map(i=>(T[i]+f[i])%12));for(const r of req)if(!have.has(r))return;
+   const fr=snd.filter(i=>f[i]>0);if(fr.length){const mn=Math.min(...fr.map(i=>f[i])),mx=Math.max(...fr.map(i=>f[i]));if(mx-mn>3)return;
+    if(Math.min(...fr.map(i=>f[i]))!==lo&&lo>0)return;
+    const atMin=fr.filter(i=>f[i]===mn),a=atMin[0],b=atMin[atMin.length-1];
+    let barre=atMin.length>1;for(let i=a;i<=b;i++)if(f[i]>=0&&f[i]<mn)barre=false;     // a barre can't cross an open string
+    const fingers=(barre?1:atMin.length)+fr.filter(i=>f[i]>mn).length;if(fingers>4)return;
+    var score=mn*1.2+(mx-mn)*.8+(6-snd.length)*.9+fingers*.3+(barre?.4:0)}
+   else var score=0;
+   const opn=snd.filter(i=>f[i]===0).length,hi=fr.length?Math.max(...fr.map(i=>f[i])):0;if(opn&&hi>7)return;if(opn&&snd.length!==last-first+1)return;if(opn&&hi>3)score+=hi>5?4:2.5;if(snd.length!==last-first+1)score+=1.8;if(last<5)score+=.6*(5-last);         // open strings with high frets are awkward
+   const k=f.join(',');if(seen.has(k))return;seen.add(k);out.push({f,score})})(0)}
+ out.sort((a,b)=>a.score-b.score);
+ // keep variety: one best per position (lowest fretted fret)
+ const pos=new Map();for(const v of out){const fr=v.f.filter(x=>x>0),p=fr.length?Math.min(...fr):0,k=p<=3?0:p;const L=pos.get(k)||[];if(L.length<(k===0?2:1)){L.push(v);pos.set(k,L)}}
+ return[...pos.entries()].sort((a,b)=>a[0]-b[0]).flatMap(e=>e[1]).slice(0,max).map(v=>v.f)
+}
+function chordVoicings(ch){
+ const pn=pianoNotes(ch);if(!pn)return[];const m=ch.match(CH),r=idx(m[1]),b=pn.bass!=null?pn.bass%12:r;
+ const iv=[...new Set(pn.notes.map(n=>(n-r+120)%12))],pcs=iv.map(i=>(r+i)%12);if(b!==r&&!pcs.includes(b))pcs.push(b);
+ let rq=iv.length>=4?iv.filter(i=>i!==7):iv.slice();
+ if(rq.length>4){const third=rq.find(i=>[3,4,5,2].includes(i)),sev=rq.find(i=>i===10||i===11);rq=[...new Set([0,third,sev,rq[rq.length-1]].filter(x=>x!=null))]}
+ const req=[...new Set([...rq.map(i=>(r+i)%12),b])];
+ const T=[4,9,2,7,11,4],lowOk=f=>{const i=f.findIndex(x=>x>=0);return i>=0&&(T[i]+f[i])%12===b};
+ let std=shapeOf(ch);if(std&&!lowOk(std))std=null;const gen=voicings(pcs,req,r,b,10),all=std?[std,...gen]:gen,seen=new Set();
+ return all.filter(f=>{const k=f.join();if(seen.has(k))return false;seen.add(k);return true}).slice(0,10)
+}
+const VP=ls.get('voic',{});
+const prefShape=ch=>VP[ch]?VP[ch].split(',').map(Number):(/\//.test(ch)?chordVoicings(ch)[0]:shapeOf(ch));
+let vsFor=null;
+function showVoic(ch){
+ const vs=chordVoicings(ch);vsFor=ch;$('vsT').textContent=ch;
+ const cur=(prefShape(ch)||[]).join();
+ $('vsS').textContent=vs.length?'Tap one to make it your default for this chord.':'No fingerings found for this chord.';
+ $('vsG').innerHTML=vs.map(f=>{const fr=f.filter(x=>x>0),lo=fr.length?Math.min(...fr):0;return`<button data-voic="${f.join()}" class="${f.join()===cur?'on':''}" aria-label="${ch}: ${f.map(x=>x<0?'x':x).join(' ')}">${diagram(f)}<small>${f.map(x=>x<0?'x':x).join(' ')}</small></button>`}).join('');
+ $('vs').hidden=false;$('vsX').focus()
+}
+const hideVoic=()=>{$('vs').hidden=true;vsFor=null};
 
 /* ---------- chords-over-lyrics → ChordPro ---------- */
 const chordLine=l=>{const t=l.trim().split(/\s+/).filter(x=>x&&!/^[|\/x\d]+$/.test(x)||isChord(x));return t.length>0&&t.every(isChord)};
@@ -514,7 +581,7 @@ async function ugImport(r,btn){btn.disabled=true;const b=btn.querySelector('span
   const src=`{title: ${t.title||r.title}}\n{artist: ${t.artist||r.artist}}\n${t.key?`{key: ${t.key}}\n`:''}${t.capo?`{capo: ${t.capo}}\n`:''}\n`+col2cp(t.body);
   const s={id:uid(),kind:'song',tr:0,src,source:t.url||r.url};save(s);S.tab='songs';open(s.id);toast('Imported '+info(s).title+'.','Undo',()=>{remove(s);S.cur=null;render()})}
  catch(err){toast(err.message+'.');btn.disabled=false;if(b)b.textContent=r.artist}}
-window.__back=()=>{if(!$('ed').hidden){closeEd();return true}if(!$('pick').hidden){$('pick').hidden=true;return true}
+window.__back=()=>{if(!$('vs').hidden){hideVoic();return true}if(!$('ed').hidden){closeEd();return true}if(!$('pick').hidden){$('pick').hidden=true;return true}
  if(S.scroll){stopScroll(true)}
  if(S.cur&&window.innerWidth<=820){S.cur=null;S.set=null;stopScroll();render();return true}
  if(S.editSet){S.editSet=null;renderSide();return true}if(S.tab!=='songs'){S.tab='songs';renderSide();return true}return false};
@@ -536,6 +603,8 @@ $('list').addEventListener('pointerup',endSw);$('list').addEventListener('pointe
 $('list').addEventListener('contextmenu',e=>{const it=e.target.closest('.sw .item');if(!it)return;e.preventDefault();setSw(it.parentElement,!it.parentElement.classList.contains('open'))});
 $('list').addEventListener('focusin',e=>{const b=e.target.closest('.acts button');if(b)setSw(b.closest('.sw'),true)});
 document.addEventListener('click',e=>{
+ if(!$('vs').hidden){const v=e.target.closest('[data-voic]');if(v){VP[vsFor]=v.dataset.voic;ls.set('voic',VP);hideVoic();return renderMain()}if(e.target.id==='vsX'||!e.target.closest('.vsheet'))hideVoic();return}
+ const cc=e.target.closest('.song .c.tap,.dg[data-ch]');if(cc){const n=cc.dataset.ch||cc.textContent.trim();if(CH.test(n))return showVoic(n)}
  if(Date.now()-swT<400&&e.target.closest('.sw .item'))return;
  if(openSw&&!e.target.closest('.acts')){const inOpen=e.target.closest('.sw')===openSw;setSw(openSw,false);if(inOpen)return}
  const t=e.target.closest('button,[data-song]');if(!$('pick').hidden&&!e.target.closest('#pick,#addSet,#setAdd,[data-act]'))$('pick').hidden=true;if(!t)return;
@@ -595,6 +664,8 @@ $('src').addEventListener('input',()=>preview());
 $('src').addEventListener('paste',()=>setTimeout(()=>{if(looksCOL($('src').value))$('edBan').hidden=false},0));
 $('src').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();$('edSave').click()}if(e.key==='Escape')closeEd()});
 document.addEventListener('keydown',e=>{
+ if(!$('vs').hidden){if(e.key==='Escape'){e.preventDefault();hideVoic()}return}
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.dg[data-ch]')){e.preventDefault();return showVoic(e.target.dataset.ch)}
  if(e.target.closest('input,textarea,select')||!$('ed').hidden||!S.cur)return;
  const w=$('wrap');
  if(e.key===' '){e.preventDefault();S.scroll?stopScroll(true):startScroll()}
