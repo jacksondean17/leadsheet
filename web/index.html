@@ -69,7 +69,8 @@ button{cursor:pointer}
 .main{display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(2.5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
 .ttl{flex:1 1 260px;display:flex;align-items:center;gap:10px}
-.ttl h1{margin:0;font:700 clamp(22px,2.6vw,30px)/1.1 "Familjen Grotesk",sans-serif;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ttl>div{min-width:0}
+.ttl h1{margin:0;font:700 clamp(22px,2.6vw,30px)/1.1 "Familjen Grotesk",sans-serif;letter-spacing:-.02em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .ttl p{margin:2px 0 0;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .back{display:none}
 .grp{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
@@ -453,7 +454,7 @@ Know I love you, dear, know I love [D]you
 [D7]Angels in heaven know I love [G]you`},
 {id:'set-sample',kind:'set',name:'Sunday porch session',items:[{id:'s-valley',tr:0,capo:0},{id:'s-scarb',tr:-2,capo:0},{id:'s-rising',tr:0,capo:0}]}];
 
-const S={items:[],sample:false,tab:'songs',q:'',cur:null,set:null,pos:0,editSet:null,font:ls.get('font',20),cols:ls.get('cols',false),inst:ls.get('inst',ls.get('diags',true)?'guitar':'off'),scroll:false,speed:ls.get('speed',4)};
+const S={items:[],sample:false,tab:'songs',q:'',cur:null,set:null,pos:0,editSet:null,font:ls.get('font',Math.min(screen.width,screen.height)>=600?28:20),cols:ls.get('cols',false),inst:ls.get('inst',ls.get('diags',true)?'guitar':'off'),scroll:false,speed:ls.get('speed',4)};
 const songs=()=>S.items.filter(x=>x.kind==='song');
 const sets=()=>S.items.filter(x=>x.kind==='set');
 const byId=id=>S.items.find(x=>x.id===id);
