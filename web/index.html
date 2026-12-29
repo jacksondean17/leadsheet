@@ -251,7 +251,7 @@ function songHTML(src,tr,capo,opts={}){
   if(l.cm!=null)return`<div class="cm">${esc(l.cm)}</div>`;if(l.gap)return'<div style="height:.6em"></div>';
   l.segs.forEach(x=>{if(x[0]&&CH.test(x[0]))used.add(trChord(x[0],sh,fl))});return lineHTML(l.segs,sh,fl)}).join('')}</div>`).join('');
  const mt=[sound&&`Key <b>${esc(sound)}</b>`,capo?`Capo <b>${capo}</b> · play <b>${esc(shape)}</b> shapes`:'',meta.tempo&&`<b>${esc(meta.tempo)}</b> bpm`,meta.time&&`Time <b>${esc(meta.time)}</b>`,tr?`Transposed ${tr>0?'+':''}${tr}`:''].filter(Boolean).join('<span>');
- const dg=opts.inst==='piano'?[...used].map(c=>{const n=pianoNotes(c);return n?`<div class="dg">${keyboard(n)}${esc(c)}</div>`:''}).join(''):opts.inst==='guitar'?[...used].map(c=>{const f=prefShape(c);return f?`<div class="dg" data-ch="${esc(c)}" role="button" tabindex="0">${diagram(f)}${esc(c)}</div>`:''}).join(''):'';
+ const dg=opts.inst==='piano'?[...used].map(c=>{const n=pianoNotes(c);return n?`<div class="dg">${keyboard(n)}${esc(c)}</div>`:''}).join(''):opts.inst==='guitar'?[...used].map(c=>{const f=prefShape(c,opts.voic);return f?`<div class="dg" data-ch="${esc(c)}" role="button" tabindex="0">${diagram(f)}${esc(c)}</div>`:''}).join(''):'';
  return`${dg?`<div class="diags">${dg}</div>`:''}<div class="meta"><span>${mt.split('<span>').join('</span><span>')}</span></div><div class="song${opts.cols?' cols':''}">${body||'<p class="cm">No lyrics yet.</p>'}</div>`
 }
 
@@ -337,13 +337,13 @@ function chordVoicings(ch){
  let std=shapeOf(ch);if(std&&!lowOk(std))std=null;const gen=voicings(pcs,req,r,b,10),all=std?[std,...gen]:gen,seen=new Set();
  return all.filter(f=>{const k=f.join();if(seen.has(k))return false;seen.add(k);return true}).slice(0,10)
 }
-const VP=ls.get('voic',{});
-const prefShape=ch=>VP[ch]?VP[ch].split(',').map(Number):(/\//.test(ch)?chordVoicings(ch)[0]:shapeOf(ch));
+// A chosen fingering belongs to one song (song.voic), keyed by the chord as displayed.
+const prefShape=(ch,vm)=>vm&&vm[ch]?vm[ch].split(',').map(Number):(/\//.test(ch)?chordVoicings(ch)[0]:shapeOf(ch));
 let vsFor=null;
 function showVoic(ch){
  const vs=chordVoicings(ch);vsFor=ch;$('vsT').textContent=ch;
- const cur=(prefShape(ch)||[]).join();
- $('vsS').textContent=vs.length?'Tap one to make it your default for this chord.':'No fingerings found for this chord.';
+ const sv=ctx()&&ctx().s,cur=(prefShape(ch,sv&&sv.voic)||[]).join();
+ $('vsS').textContent=vs.length?'Tap one to use it for this chord in this song.':'No fingerings found for this chord.';
  $('vsG').innerHTML=vs.map(f=>{const fr=f.filter(x=>x>0),lo=fr.length?Math.min(...fr):0;return`<button data-voic="${f.join()}" class="${f.join()===cur?'on':''}" aria-label="${ch}: ${f.map(x=>x<0?'x':x).join(' ')}">${diagram(f)}<small>${f.map(x=>x<0?'x':x).join(' ')}</small></button>`}).join('');
  $('vs').hidden=false;$('vsX').focus()
 }
@@ -534,7 +534,7 @@ function renderMain(){
  <button class="tb" id="addSet">Add to set</button><button class="tb" id="edit">Edit</button><button class="tb" id="fs">Full screen</button>`;
  if(S.set){const st=byId(S.set);$('setnav').hidden=false;$('setnav').innerHTML=`<button class="tb" id="pv" ${S.pos?'':'disabled'} aria-label="Previous song">‹</button><b>${esc(st.name)} · ${S.pos+1} of ${st.items.length}${st.items[S.pos+1]?' · next: '+esc(info(byId(st.items[S.pos+1].id)||{src:''}).title):''}</b><button class="tb" id="nx" ${S.pos<st.items.length-1?'':'disabled'} aria-label="Next song">›</button><button class="tb" id="exitSet">Close set</button>`}
  else $('setnav').hidden=true;
- $('view').innerHTML=`<div class="sheet" style="--fs:${S.font}px">${songHTML(c.s.src,tr,capo,{inst:S.inst,cols:S.cols})}</div>`;
+ $('view').innerHTML=`<div class="sheet" style="--fs:${S.font}px">${songHTML(c.s.src,tr,capo,{inst:S.inst,cols:S.cols,voic:c.s.voic})}</div>`;
 }
 function render(){renderSide();renderMain()}
 
@@ -603,7 +603,7 @@ $('list').addEventListener('pointerup',endSw);$('list').addEventListener('pointe
 $('list').addEventListener('contextmenu',e=>{const it=e.target.closest('.sw .item');if(!it)return;e.preventDefault();setSw(it.parentElement,!it.parentElement.classList.contains('open'))});
 $('list').addEventListener('focusin',e=>{const b=e.target.closest('.acts button');if(b)setSw(b.closest('.sw'),true)});
 document.addEventListener('click',e=>{
- if(!$('vs').hidden){const v=e.target.closest('[data-voic]');if(v){VP[vsFor]=v.dataset.voic;ls.set('voic',VP);hideVoic();return renderMain()}if(e.target.id==='vsX'||!e.target.closest('.vsheet'))hideVoic();return}
+ if(!$('vs').hidden){const v=e.target.closest('[data-voic]');if(v){const so=ctx()&&ctx().s;if(so){so.voic={...(so.voic||{}),[vsFor]:v.dataset.voic};save(so)}hideVoic();return renderMain()}if(e.target.id==='vsX'||!e.target.closest('.vsheet'))hideVoic();return}
  const cc=e.target.closest('.song .c.tap,.dg[data-ch]');if(cc){const n=cc.dataset.ch||cc.textContent.trim();if(CH.test(n))return showVoic(n)}
  if(Date.now()-swT<400&&e.target.closest('.sw .item'))return;
  if(openSw&&!e.target.closest('.acts')){const inOpen=e.target.closest('.sw')===openSw;setSw(openSw,false);if(inOpen)return}
