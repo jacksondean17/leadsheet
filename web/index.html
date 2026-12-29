@@ -40,8 +40,15 @@ button{cursor:pointer}
 .sw.drag .item{transition:none}
 .acts{position:absolute;top:0;bottom:0;right:0;display:flex}
 .sw:not(.open):not(.drag) .acts{visibility:hidden;transition:visibility 0s .2s}
-.acts button{width:78px;border:0;color:#fff;font-weight:700;font-size:14px}
+.acts button{width:70px;border:0;color:#fff;font-weight:700;font-size:14px}
 .acts .a-set{background:#4a4740}
+.acts .a-star{background:#a07a10}
+.item .st{color:#f2b632;margin-right:4px}
+.chips{display:flex;gap:6px;padding:2px 4px 8px}
+.chips button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #3a3834;background:none;color:var(--spink);font-weight:700}
+.chips button[aria-pressed=true]{background:var(--spink);color:var(--spine);border-color:var(--spink)}
+.tb.star{font-size:22px;padding:0 10px;min-width:44px;color:var(--mute)}
+.tb.star[aria-pressed=true]{background:var(--bg);color:#f2b632;border-color:var(--line)}
 .acts .a-arch{background:#8a6418}
 .acts .a-del{background:#c0301a}
 .archlink{display:block;width:100%;margin-top:8px;padding:12px 10px;min-height:44px;text-align:left;border:0;border-top:1px solid #2e2c28;background:none;color:var(--spmute);font-weight:700}
@@ -454,7 +461,7 @@ Know I love you, dear, know I love [D]you
 [D7]Angels in heaven know I love [G]you`},
 {id:'set-sample',kind:'set',name:'Sunday porch session',items:[{id:'s-valley',tr:0,capo:0},{id:'s-scarb',tr:-2,capo:0},{id:'s-rising',tr:0,capo:0}]}];
 
-const S={items:[],sample:false,tab:'songs',q:'',cur:null,set:null,pos:0,editSet:null,font:ls.get('font',Math.min(screen.width,screen.height)>=600?28:20),cols:ls.get('cols',false),inst:ls.get('inst',ls.get('diags',true)?'guitar':'off'),scroll:false,speed:ls.get('speed',4)};
+const S={items:[],sample:false,tab:'songs',q:'',cur:null,set:null,pos:0,editSet:null,star:ls.get('star',false),font:ls.get('font',Math.min(screen.width,screen.height)>=600?28:20),cols:ls.get('cols',false),inst:ls.get('inst',ls.get('diags',true)?'guitar':'off'),scroll:false,speed:ls.get('speed',4)};
 const songs=()=>S.items.filter(x=>x.kind==='song');
 const sets=()=>S.items.filter(x=>x.kind==='set');
 const byId=id=>S.items.find(x=>x.id===id);
@@ -499,10 +506,12 @@ function renderSide(){
  if(S.tab==='songs'){
   const q=S.q.toLowerCase();
   const archN=songs().filter(s=>s.archived).length;if(!archN)S.arch=false;
-  const rows=songs().filter(s=>!!s.archived===!!S.arch).map(s=>({s,i:info(s)})).filter(({s,i})=>!q||(i.title+' '+i.artist+' '+s.src.replace(/\[[^\]]*\]/g,'')).toLowerCase().includes(q)).sort((a,b)=>a.i.title.localeCompare(b.i.title));
-  const acts=s=>s.archived?`<button class="a-set" data-act="unarchive">Restore</button><button class="a-del" data-act="delete">Delete</button>`:`<button class="a-set" data-act="set">Add to set</button><button class="a-arch" data-act="archive">Archive</button><button class="a-del" data-act="delete">Delete</button>`;
+  const starN=songs().filter(s=>s.starred&&!s.archived).length,onlyStar=S.star&&!S.arch;
+  const rows=songs().filter(s=>!!s.archived===!!S.arch&&(!onlyStar||s.starred)).map(s=>({s,i:info(s)})).filter(({s,i})=>!q||(i.title+' '+i.artist+' '+s.src.replace(/\[[^\]]*\]/g,'')).toLowerCase().includes(q)).sort((a,b)=>a.i.title.localeCompare(b.i.title));
+  const acts=s=>s.archived?`<button class="a-set" data-act="unarchive">Restore</button><button class="a-del" data-act="delete">Delete</button>`:`<button class="a-star" data-act="star">${s.starred?'Unstar':'Star'}</button><button class="a-set" data-act="set">Add to set</button><button class="a-arch" data-act="archive">Archive</button><button class="a-del" data-act="delete">Delete</button>`;
   const hint=!S.arch&&rows.length&&!ls.get('swhint',false)?'<div class="note">Tip: swipe a song to the left for options.</div>':'';
-  $('list').innerHTML=(S.arch?'<div class="archhead"><button id="archBack">‹ Songs</button>Archived</div>':note+hint)+(rows.map(({s,i})=>`<div class="sw" data-sw="${esc(s.id)}"><div class="acts">${acts(s)}</div><button class="item" data-song="${esc(s.id)}" aria-current="${S.cur===s.id&&!S.set}"><b>${esc(i.title)}</b><span class="k">${esc(trKey(i.key,s.tr||0)||'–')}</span><span>${esc(i.artist||' ')}</span></button></div>`).join('')||`<div class="note">${q?'No songs match “'+esc(S.q)+'”.':S.arch?'Nothing archived.':'No songs yet.'}</div>`)+(!S.arch&&archN?`<button class="archlink" id="archShow">Archived (${archN})</button>`:'');
+  const chips=`<div class="chips"><button id="fAll" aria-pressed="${!S.star}">All</button><button id="fStar" aria-pressed="${!!S.star}">★ Starred${starN?' ('+starN+')':''}</button></div>`;
+  $('list').innerHTML=(S.arch?'<div class="archhead"><button id="archBack">‹ Songs</button>Archived</div>':note+hint+chips)+(rows.map(({s,i})=>`<div class="sw" data-sw="${esc(s.id)}"><div class="acts">${acts(s)}</div><button class="item" data-song="${esc(s.id)}" aria-current="${S.cur===s.id&&!S.set}"><b>${s.starred?'<span class="st" aria-label="Starred">★</span>':''}${esc(i.title)}</b><span class="k">${esc(trKey(i.key,s.tr||0)||'–')}</span><span>${esc(i.artist||' ')}</span></button></div>`).join('')||`<div class="note">${q?'No songs match “'+esc(S.q)+'”'+(onlyStar?' in starred songs.':'.'):S.arch?'Nothing archived.':onlyStar?'No starred songs yet. Open a song and tap ☆, or swipe a song left and tap Star.':'No songs yet.'}</div>`)+(!S.arch&&archN?`<button class="archlink" id="archShow">Archived (${archN})</button>`:'');
   $('sfoot').innerHTML='<button class="pri" id="newSong">New song</button>';
  }else if(S.tab==='import'){
   if(!$('ugForm')){$('list').innerHTML='<form class="ugf" id="ugForm"><input id="ugQ" type="search" placeholder="Song title or artist" aria-label="Search Ultimate Guitar" enterkeyhint="search"><button>Search</button></form><div id="ugRes"><div class="note">Search Ultimate Guitar. Tap a result to add it to your songs, already converted.</div></div>'}
@@ -526,7 +535,7 @@ function renderMain(){
  if(!c){$('bar').innerHTML='';$('setnav').hidden=true;stopScroll();
   $('view').innerHTML=`<div class="empty"><h2>Pick a song</h2><p>Choose a song from the library, or add one with <b>New song</b>. You can paste chords-over-lyrics straight from any chord website and it converts itself.</p><p>Shortcuts while reading: <b>Space</b> autoscroll · <b>[ ]</b> transpose · <b>← →</b> previous and next song in a set · <b>Page Down</b> works with page-turner pedals.</p></div>`;return}
  const{i,tr,capo}=c;
- $('bar').innerHTML=`<div class="ttl"><button class="tb back" id="back" aria-label="Back to library">‹</button><div><h1>${esc(i.title)}</h1><p>${esc(i.artist)}</p></div></div>
+ $('bar').innerHTML=`<div class="ttl"><button class="tb back" id="back" aria-label="Back to library">‹</button><div><h1>${esc(i.title)}</h1><p>${esc(i.artist)}</p></div><button class="tb star" id="star" aria-pressed="${!!c.s.starred}" aria-label="${c.s.starred?'Unstar song':'Star song'}" title="${c.s.starred?'Starred':'Star'}">${c.s.starred?'★':'☆'}</button></div>
  <span class="lbl">Key</span><div class="grp"><button id="trD" aria-label="Transpose down">−</button><button class="val" title="Reset to original key" id="trV">${esc(trKey(i.key,tr)||(tr>0?'+':'')+tr)}</button><button id="trU" aria-label="Transpose up">+</button></div>
  <span class="lbl">Capo</span><div class="grp"><select id="capo" aria-label="Capo">${[...Array(10)].map((_,n)=>`<option value="${n}"${n===capo?' selected':''}>${n?'Capo '+n:'No capo'}</option>`).join('')}</select></div>
  <span class="lbl">Text</span><div class="grp"><button id="fD" aria-label="Smaller text">A−</button><button id="fU" aria-label="Larger text">A+</button></div>
@@ -612,6 +621,7 @@ document.addEventListener('click',e=>{
  const d=t.dataset,id=t.id;
  if(d.act){const s=byId(t.closest('.sw').dataset.sw);if(!s)return;if(openSw)setSw(openSw,false);
   if(d.act==='delete')return delSong(s);
+  if(d.act==='star'){s.starred=!s.starred;save(s);render();return toast((s.starred?'Starred ':'Unstarred ')+info(s).title+'.')}
   if(d.act==='set')return showPick('song',s.id);
   if(d.act==='archive'){s.archived=true;save(s);renderSide();return toast('Archived '+info(s).title+'.','Undo',()=>{s.archived=false;save(s);renderSide()})}
   if(d.act==='unarchive'){s.archived=false;save(s);renderSide();return toast('Restored '+info(s).title+'.')}}
@@ -645,6 +655,8 @@ document.addEventListener('click',e=>{
   case'edCancel':return closeEd();
   case'edDel':{const s=editing;if(!s)return;closeEd();return delSong(s)}
   case'archShow':S.arch=true;return renderSide();
+  case'fAll':case'fStar':S.star=id==='fStar';ls.set('star',S.star);return renderSide();
+  case'star':{const c=ctx();if(!c)return;c.s.starred=!c.s.starred;save(c.s);return render()}
   case'archBack':S.arch=false;return renderSide();
   case'setDel':{const st=byId(S.editSet);remove(st);S.editSet=null;renderSide();return toast('Deleted set '+st.name+'.','Undo',()=>{save(st);renderSide()})}
   case'edConv':$('src').value=col2cp($('src').value);preview();return toast('Converted chord lines into inline chords.');
