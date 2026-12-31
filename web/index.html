@@ -117,6 +117,11 @@ button{cursor:pointer}
 .grp .val{display:grid;place-items:center;font-weight:700;min-width:64px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .grp select{appearance:none;padding:0 12px;cursor:pointer}
 .tb{height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:700;white-space:nowrap}
+.tb:disabled{opacity:.35}
+.tb.pri{background:var(--chord);color:#fff;border-color:var(--chord)}
+.grp>.pvn{display:flex;align-items:center;font-size:13px;color:var(--mute);padding:0 10px;white-space:nowrap}
+.pvnote{font-size:14px;color:var(--mute);margin:0 0 10px}
+#ugRes .item[aria-current=true]{background:var(--hi);box-shadow:inset 3px 0 0 var(--chord)}
 .tb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .lbl{font-size:13px;color:var(--mute);margin-right:-8px}
 .setnav{display:flex;align-items:center;gap:10px;padding:8px max(2.5vw,16px);background:var(--tint);border-bottom:1px solid var(--line);font-size:15px}
@@ -561,7 +566,7 @@ function renderSide(){
   $('list').innerHTML=(S.arch?'<div class="archhead"><button id="archBack">‹ Songs</button>Archived</div>':note+hint+chips)+(rows.map(({s,i})=>`<div class="sw" data-sw="${esc(s.id)}"><div class="acts">${acts(s)}</div><div class="item srow" data-song="${esc(s.id)}" role="button" tabindex="0" aria-current="${S.cur===s.id&&!S.set}"><button class="rst" data-star="${esc(s.id)}" aria-pressed="${!!s.starred}" aria-label="${s.starred?'Unstar':'Star'} ${esc(i.title)}">${s.starred?'★':'☆'}</button><b>${esc(i.title)}</b><span class="k">${esc(trKey(i.key,s.tr||0)||'–')}</span><span class="sub">${esc([i.artist,(s.tags||[]).join(', ')].filter(Boolean).join(' · ')||' ')}</span></div></div>`).join('')||`<div class="note">${q?'No songs match “'+esc(S.q)+'”'+(onlyStar?' here.':'.'):S.arch?'Nothing archived.':fs&&!ftg.length&&!starN?'No starred songs yet. Open a song and tap ☆, or tap the ☆ next to a song in this list.':onlyStar?'No songs match this filter.':'No songs yet.'}</div>`)+(!S.arch&&archN?`<button class="archlink" id="archShow">Archived (${archN})</button>`:'');
   $('sfoot').innerHTML='<button class="pri" id="newSong">New song</button>';
  }else if(S.tab==='import'){
-  if(!$('ugForm')){$('list').innerHTML='<form class="ugf" id="ugForm"><input id="ugQ" type="search" placeholder="Song title or artist" aria-label="Search Ultimate Guitar" enterkeyhint="search"><button>Search</button></form><div id="ugRes"><div class="note">Search Ultimate Guitar. Tap a result to add it to your songs, already converted.</div></div>'}
+  if(!$('ugForm')){$('list').innerHTML='<form class="ugf" id="ugForm"><input id="ugQ" type="search" placeholder="Song title or artist" aria-label="Search Ultimate Guitar" enterkeyhint="search"><button>Search</button></form><div id="ugRes"><div class="note">Search Ultimate Guitar. Tap a result to preview it, step through the versions, then import the one you want.</div></div>'};if(S.ugQ&&$('ugQ').value!==S.ugQ){$('ugQ').value=S.ugQ;renderUG()}
   $('sfoot').innerHTML='';
  }else if(S.editSet){
   const st=byId(S.editSet);if(!st){S.editSet=null;return renderSide()}
@@ -578,6 +583,7 @@ function ctx(){const s=byId(S.cur);if(!s)return null;const i=info(s);
  if(S.set){const st=byId(S.set),it=st&&st.items[S.pos];if(it)return{s,i,tr:it.tr||0,capo:it.capo??i.capo,store:it,owner:st}}
  return{s,i,tr:s.tr||0,capo:s.capo??i.capo,store:s,owner:s}}
 function renderMain(){
+ if(S.prev)return renderPrev();
  const c=ctx();$('app').classList.toggle('reading',!!c);
  if(!c){$('bar').innerHTML='';$('setnav').hidden=true;stopScroll();
   $('view').innerHTML=`<div class="empty"><h2>Pick a song</h2><p>Choose a song from the library, or add one with <b>New song</b>. You can paste chords-over-lyrics straight from any chord website and it converts itself.</p><p>Shortcuts while reading: <b>Space</b> autoscroll · <b>[ ]</b> transpose · <b>← →</b> previous and next song in a set · <b>Page Down</b> works with page-turner pedals.</p></div>`;return}
@@ -596,7 +602,7 @@ function renderMain(){
 function render(){renderSide();renderMain()}
 
 let svT;function setTr(d,abs){const c=ctx();if(!c)return;let n=((c.tr+d)%12+12)%12;if(n>6)n-=12;c.store.tr=abs?0:n;renderMain();renderSide();clearTimeout(svT);svT=setTimeout(()=>save(c.owner),700)}
-function open(id,set,pos){S.cur=id;S.set=set||null;S.pos=pos||0;stopScroll();render();$('wrap').scrollTop=0}
+function open(id,set,pos){S.prev=null;S.cur=id;S.set=set||null;S.pos=pos||0;stopScroll();render();$('wrap').scrollTop=0}
 function playSet(id,pos=0){const st=byId(id);if(!st||!st.items.length){toast('That set is empty. Add some songs first.');return}open(st.items[pos].id,id,pos)}
 function step(d){if(!S.set)return;const st=byId(S.set),p=S.pos+d;if(st&&p>=0&&p<st.items.length)playSet(S.set,p)}
 
@@ -623,22 +629,36 @@ function showPick(mode,songId){pickFor=mode;pickSong=songId||null;$('pick').hidd
  else{$('pq').hidden=false;$('pq').value='';pick();$('pq').focus()}}
 
 /* ---------- events ---------- */
-$('tSongs').onclick=()=>{S.tab='songs';S.editSet=null;renderSide()};
-$('tSets').onclick=()=>{S.tab='sets';renderSide()};
+$('tSongs').onclick=()=>{S.tab='songs';S.editSet=null;if(S.prev){S.prev=null;renderMain()}renderSide()};
+$('tSets').onclick=()=>{S.tab='sets';if(S.prev){S.prev=null;renderMain()}renderSide()};
 $('tImp').onclick=()=>{S.tab='import';S.editSet=null;renderSide();setTimeout(()=>$('ugQ')&&$('ugQ').focus(),50)};
 if(NATIVE){$('tImp').hidden=false;document.documentElement.classList.add('native');$('sync').textContent='Saved on phone'}
-S.ug=[];
+S.ug=[];S.ugQ='';
+function renderUG(){const box=$('ugRes');if(!box||!S.ugQ)return;
+ box.innerHTML=S.ug.map((x,n)=>`<button class="item" data-ug="${n}"><b>${esc(x.title)}</b><span class="k">${x.rating?'★ '+esc(x.rating):''}</span><span>${esc(x.artist)} · ${esc(x.type)} · ${esc(x.votes)} ratings</span></button>`).join('')||`<div class="note">No chord sheets found for “${esc(S.ugQ)}”. Try fewer words, or the artist’s name.</div>`;markUG()}
 document.addEventListener('submit',async e=>{if(e.target.id!=='ugForm')return;e.preventDefault();const q=$('ugQ').value.trim();if(!q)return;$('ugQ').blur();
- const box=$('ugRes');box.innerHTML='<div class="note">Searching…</div>';
+ const box=$('ugRes');box.innerHTML='<div class="note">Searching…</div>';if(S.prev){S.prev=null;renderMain()}
  try{const r=await native('search',{q});S.ug=r.filter(x=>/^(Chords|Ukulele)$/.test(x.type)).sort((a,b)=>b.votes-a.votes);
-  box.innerHTML=S.ug.map((x,n)=>`<button class="item" data-ug="${n}"><b>${esc(x.title)}</b><span class="k">${x.rating?'★ '+esc(x.rating):''}</span><span>${esc(x.artist)} · ${esc(x.type)} · ${esc(x.votes)} ratings</span></button>`).join('')||`<div class="note">No chord sheets found for “${esc(q)}”. Try fewer words, or the artist’s name.</div>`}
+  S.ugQ=q;renderUG()}
  catch(err){box.innerHTML=`<div class="note">Search failed: ${esc(err.message)}. Check your connection and try again.</div>`}});
-async function ugImport(r,btn){btn.disabled=true;const b=btn.querySelector('span:last-child');if(b)b.textContent='Importing…';
- try{const t=await native('tab',{url:r.url});if(!t)throw new Error('That page has no chord sheet I can read (Official and Pro versions can’t be imported)');
+/* import: preview a result, step through versions, then import the one you want */
+S.prev=null;const ugCache={};
+async function previewUG(n){const r=S.ug[n];if(!r)return;S.prev={n,loading:true};S.cur=null;S.set=null;stopScroll();render();$('wrap').scrollTop=0;markUG();
+ try{const t=ugCache[r.url]||(ugCache[r.url]=await native('tab',{url:r.url}));if(!t)throw new Error('That page has no chord sheet I can read (Official and Pro versions can’t be imported)');
   const src=`{title: ${t.title||r.title}}\n{artist: ${t.artist||r.artist}}\n${t.key?`{key: ${t.key}}\n`:''}${t.capo?`{capo: ${t.capo}}\n`:''}\n`+col2cp(t.body);
-  const s={id:uid(),kind:'song',tr:0,src,source:t.url||r.url};save(s);S.tab='songs';open(s.id);toast('Imported '+info(s).title+'.','Undo',()=>{remove(s);S.cur=null;render()})}
- catch(err){toast(err.message+'.');btn.disabled=false;if(b)b.textContent=r.artist}}
-window.__back=()=>{if(S.fOpen){S.fOpen=false;renderSide();return true}if(!$('ts').hidden){hideTags();return true}if(!$('vs').hidden){hideVoic();return true}if(!$('ed').hidden){closeEd();return true}if(!$('pick').hidden){$('pick').hidden=true;return true}
+  if(S.prev&&S.prev.n===n){S.prev={n,src,url:t.url||r.url};renderMain()}}
+ catch(err){delete ugCache[r.url];if(S.prev&&S.prev.n===n){S.prev={n,err:err.message};renderMain()}}}
+function markUG(){document.querySelectorAll('#ugRes [data-ug]').forEach(b=>b.setAttribute('aria-current',String(!!S.prev&&+b.dataset.ug===S.prev.n)))}
+function renderPrev(){const P=S.prev,r=S.ug[P.n],N=S.ug.length;$('app').classList.add('reading');$('setnav').hidden=true;
+ const have=P.url&&songs().find(x=>x.source===P.url);
+ $('bar').innerHTML=`<div class="ttl"><button class="tb back" id="pvBack" aria-label="Back to search results">‹</button><div><h1>${esc(r.title)}</h1><p>${esc(r.artist)} · ${r.rating?'★ '+esc(r.rating)+' · ':''}${esc(r.votes)} ratings</p></div></div>
+ <div class="grp"><button class="tb" id="pvPrev"${P.n<=0?' disabled':''} aria-label="Previous version">‹ Prev</button><span class="pvn">Version ${P.n+1} of ${N}</span><button class="tb" id="pvNext"${P.n>=N-1?' disabled':''} aria-label="Next version">Next ›</button></div>
+ <button class="tb pri" id="pvImp"${P.src?'':' disabled'}>${have?'Import again':'Import this one'}</button>`;
+ $('view').innerHTML=P.loading?'<div class="empty"><p>Loading this version…</p></div>':P.err?`<div class="empty"><h2>Can’t show this one</h2><p>${esc(P.err)}.</p><p>Try the next version.</p></div>`:
+  `<div class="sheet" style="--fs:${S.font}px">${have?`<div class="pvnote">You already have this version: “${esc(info(have).title)}”.</div>`:''}<div class="pvnote">Preview — nothing is saved until you tap <b>Import this one</b>.</div>${songHTML(P.src,0,0,{inst:S.inst,cols:S.cols})}</div>`}
+function importPrev(){const P=S.prev;if(!P||!P.src)return;const s={id:uid(),kind:'song',tr:0,src:P.src,source:P.url};save(s);S.prev=null;markUG();open(s.id);
+ toast('Imported '+info(s).title+'.','Undo',()=>{remove(s);S.cur=null;render()})}
+window.__back=()=>{if(S.prev&&$('ts').hidden&&$('vs').hidden&&$('ed').hidden){S.prev=null;markUG();render();return true}if(S.fOpen){S.fOpen=false;renderSide();return true}if(!$('ts').hidden){hideTags();return true}if(!$('vs').hidden){hideVoic();return true}if(!$('ed').hidden){closeEd();return true}if(!$('pick').hidden){$('pick').hidden=true;return true}
  if(S.scroll){stopScroll(true)}
  if(S.cur&&window.innerWidth<=820){S.cur=null;S.set=null;stopScroll();render();return true}
  if(S.editSet){S.editSet=null;renderSide();return true}if(S.tab!=='songs'){S.tab='songs';renderSide();return true}return false};
@@ -680,7 +700,7 @@ document.addEventListener('click',e=>{
   if(d.act==='set')return showPick('song',s.id);
   if(d.act==='archive'){s.archived=true;save(s);renderSide();return toast('Archived '+info(s).title+'.','Undo',()=>{s.archived=false;save(s);renderSide()})}
   if(d.act==='unarchive'){s.archived=false;save(s);renderSide();return toast('Restored '+info(s).title+'.')}}
- if(d.ug)return ugImport(S.ug[+d.ug],t);
+ if(d.ug)return previewUG(+d.ug);
  if(d.star){const so=byId(d.star);if(so){so.starred=!so.starred;save(so);render()}return}
  if(d.song)return open(d.song);
  if(d.play)return playSet(d.play);
@@ -712,6 +732,9 @@ document.addEventListener('click',e=>{
   case'edDel':{const s=editing;if(!s)return;closeEd();return delSong(s)}
   case'archShow':S.arch=true;return renderSide();
   case'tags':return showTags();
+  case'pvBack':S.prev=null;markUG();return render();
+  case'pvPrev':case'pvNext':if(S.prev)return previewUG(S.prev.n+(id==='pvNext'?1:-1));return;
+  case'pvImp':return importPrev();
   case'fBtn':S.fOpen=!S.fOpen;return renderSide();
   case'fClr':S.fl={star:false,tags:[]};ls.set('fl',S.fl);return renderSide();
   case'star':{const c=ctx();if(!c)return;c.s.starred=!c.s.starred;save(c.s);return render()}
